@@ -3,7 +3,7 @@ import SwiftUI
 private let brandBlue = Color(red: 0.10, green: 0.40, blue: 0.92)
 
 struct ContentView: View {
-    @EnvironmentObject private var mail: GmailViewModel
+    @EnvironmentObject private var mail: MailViewModel
 
     var body: some View {
         TabView {
@@ -22,7 +22,7 @@ struct ContentView: View {
 
 private struct MailboxView: View {
     let box: Mailbox
-    @EnvironmentObject private var mail: GmailViewModel
+    @EnvironmentObject private var mail: MailViewModel
     @State private var search = ""
     @State private var showingCompose = false
 
@@ -133,31 +133,51 @@ private struct MessageRow: View {
 }
 
 private struct WelcomeView: View {
-    @EnvironmentObject private var mail: GmailViewModel
+    @EnvironmentObject private var mail: MailViewModel
+    @State private var email = ""
+    @State private var password = ""
 
     var body: some View {
-        VStack(spacing: 16) {
-            LiteMailMark(size: 104)
-                .shadow(color: brandBlue.opacity(0.35), radius: 22, y: 12)
-            Text("Twoja poczta, bez zbędnego ciężaru")
-                .font(.title2.weight(.bold))
-                .multilineTextAlignment(.center)
-            Text("Połącz konto Google, aby zobaczyć wiadomości i wysyłać e-maile.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(action: mail.signIn) {
-                Label("Zaloguj się przez Google", systemImage: "g.circle.fill")
+        ScrollView {
+            VStack(spacing: 16) {
+                LiteMailMark(size: 88)
+                    .shadow(color: brandBlue.opacity(0.35), radius: 22, y: 12)
+                Text("Twoja poczta, bez zbędnego ciężaru")
+                    .font(.title2.weight(.bold))
+                    .multilineTextAlignment(.center)
+                Text("Podaj adres Gmail i hasło do aplikacji.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                TextField("Adres Gmail", text: $email)
+                    .textContentType(.username)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .field()
+                SecureField("Hasło do aplikacji (16 liter)", text: $password)
+                    .textContentType(.password)
+                    .field()
+                Button {
+                    Task { await mail.signIn(email: email, password: password) }
+                } label: {
+                    Group {
+                        if mail.isSigningIn { ProgressView().tint(.white) } else { Text("Zaloguj się") }
+                    }
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .glass(in: Capsule(), tint: brandBlue, interactive: true)
+                }
+                .disabled(email.isEmpty || password.isEmpty || mail.isSigningIn)
+                Link("Jak utworzyć hasło do aplikacji?", destination: URL(string: "https://myaccount.google.com/apppasswords")!)
+                    .font(.footnote)
             }
-            .padding(.top, 8)
+            .padding(24)
+            .glass(in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .padding(20)
         }
-        .padding(28)
-        .glass(in: RoundedRectangle(cornerRadius: 36, style: .continuous))
-        .padding(20)
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 
@@ -176,6 +196,10 @@ private struct Backdrop: View {
 
 /// Liquid Glass na iOS 26, materiał na starszych systemach.
 private extension View {
+    func field() -> some View {
+        padding(14).background(.regularMaterial, in: Capsule())
+    }
+
     @ViewBuilder
     func glass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         if #available(iOS 26.0, *) {
@@ -198,7 +222,7 @@ private extension View {
 }
 
 private struct ComposeView: View {
-    @EnvironmentObject private var mail: GmailViewModel
+    @EnvironmentObject private var mail: MailViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var to = ""
     @State private var subject = ""

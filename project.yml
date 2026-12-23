@@ -19,8 +19,6 @@ targets:
         includes:
           - "*.swift"
       - path: Resources
-    resources:
-      - path: Sources/GoogleClientID.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.eksemekse.litemail

@@ -2,4 +2,3 @@ build/
 DerivedData/
 *.xcuserstate
 xcuserdata/
-GoogleClientID.plist

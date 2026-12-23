@@ -20,20 +20,19 @@ chmod +x build.sh
 
 Wynik: `build/LiteMail-unsigned.ipa`. To plik niepodpisany — iOS nie instaluje go standardowo. Do instalacji wymagany jest prawidłowy podpis i provisioning profile.
 
-## Konfiguracja Google OAuth
+## Logowanie
 
-1. W Google Cloud Console utwórz projekt i włącz Gmail API.
-2. Skonfiguruj ekran zgody OAuth i dodaj konto testowe.
-3. Utwórz OAuth Client ID typu iOS dla Bundle ID `dev.eksemekse.litemail`.
-4. Otwórz `Sources/GoogleClientID.plist` i zastąp `YOUR_IOS_CLIENT_ID.apps.googleusercontent.com` swoim Client ID.
-5. Zbuduj ponownie. Client ID jest identyfikatorem publicznym; nie umieszczaj w repozytorium tokenów ani sekretów.
+1. Włącz weryfikację dwuetapową na koncie Google.
+2. Utwórz hasło do aplikacji: https://myaccount.google.com/apppasswords
+3. W LiteMail wpisz adres Gmail i to hasło.
 
-## Funkcje MVP
+Hasło jest zapisywane tylko w pęku kluczy iPhone'a. Daje szeroki dostęp do poczty, więc nie zapisuj go w kodzie. Możesz je w każdej chwili usunąć na koncie Google. Konta firmowe i szkolne mogą nie pozwalać na takie hasła.
 
-- Logowanie Google OAuth 2.0 z PKCE.
-- Pobieranie ostatnich 25 wiadomości z Gmaila.
+## Funkcje
+
+- Poczta przez IMAP i SMTP (TLS), bez Google Cloud Console.
+- 25 ostatnich wiadomości: odebrane, oznaczone, wysłane.
 - Wyszukiwanie w pobranej liście.
 - Wysyłanie wiadomości tekstowych.
-- Interfejs SwiftUI.
 
-To pierwsza wersja. Foldery, pełna treść wiadomości, załączniki, trwałe bezpieczne przechowywanie sesji i synchronizacja w tle są do dodania w kolejnych etapach.
+Pełna treść wiadomości, załączniki i synchronizacja w tle są do dodania.

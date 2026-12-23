@@ -9,6 +9,7 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - run: bash Tests/run.sh
       - run: brew install xcodegen
       - run: bash build.sh
       - uses: actions/upload-artifact@v4
