@@ -31,8 +31,10 @@ final class GmailViewModel: NSObject, ObservableObject {
     }
 
     func signIn() {
-        guard !clientID.isEmpty else {
-            errorMessage = "Dodaj GoogleClientID.plist z identyfikatorem OAuth. Instrukcja jest w README."
+        guard !clientID.isEmpty,
+              !clientID.hasPrefix("YOUR_"),
+              clientID.hasSuffix(".apps.googleusercontent.com") else {
+            errorMessage = "LiteMail nie jest jeszcze połączony z Google. W Google Cloud utwórz identyfikator OAuth typu iOS dla pakietu dev.eksemekse.litemail, wpisz go jako GIDClientID w Sources/GoogleClientID.plist, pobierz zmiany i zbuduj aplikację ponownie. Szczegóły znajdziesz w README."
             return
         }
         verifier = Self.randomString(length: 64)
