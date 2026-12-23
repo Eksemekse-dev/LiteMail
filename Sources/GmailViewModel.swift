@@ -130,7 +130,7 @@ final class GmailViewModel: ObservableObject {
         smtp.password = password
         smtp.authType = .saslPlain
         smtp.connectionType = .TLS
-        smtp.checkCertificateEnabled = true
+        smtp.isCheckCertificateEnabled = true
 
         let builder = MCOMessageBuilder()
         builder.header.from = MCOAddress(displayName: nil, mailbox: email)
@@ -160,7 +160,7 @@ final class GmailViewModel: ObservableObject {
         session.password = password
         session.authType = .saslPlain
         session.connectionType = .TLS
-        session.checkCertificateEnabled = true
+        session.isCheckCertificateEnabled = true
         return session
     }
 
@@ -190,13 +190,13 @@ final class GmailViewModel: ObservableObject {
                 }
                 let mailMessages = (fetched as? [MCOIMAPMessage] ?? []).map { message in
                     let header = message.header
-                    let sender = header.from?.mailbox ?? header.sender?.mailbox ?? "Nieznany"
+                    let sender = header?.from?.mailbox ?? header?.sender?.mailbox ?? "Nieznany"
                     return MailMessage(
                         id: String(message.uid),
                         sender: sender,
-                        subject: header.subject ?? "(brak tematu)",
+                        subject: header?.subject ?? "(brak tematu)",
                         snippet: "",
-                        date: header.receivedDate ?? header.date
+                        date: header?.receivedDate ?? header?.date
                     )
                 }
                 continuation.resume(returning: mailMessages.sorted {
