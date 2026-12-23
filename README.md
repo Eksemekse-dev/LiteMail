@@ -1,10 +1,14 @@
 # LiteMail
 
-Lekki klient Gmail na iOS napisany w SwiftUI. Interfejs inspirowany Gmailem, bez zewnętrznych bibliotek.
+Lekki klient Gmail na iOS napisany w SwiftUI. Interfejs w stylu Liquid Glass (iOS 26, na starszych systemach zwykłe materiały), bez zewnętrznych bibliotek.
+
+## Budowanie przez GitHub Actions
+
+Każdy push buduje niepodpisane IPA. Pobierzesz je z zakładki Actions jako artefakt `LiteMail-unsigned`.
 
 ## Budowanie unsigned IPA na Macu
 
-Wymagania: macOS, Xcode z iOS SDK, Homebrew.
+Wymagania: macOS, Xcode 26 lub nowszy, Homebrew.
 
 ```bash
 git clone https://github.com/Eksemekse-dev/LiteMail.git

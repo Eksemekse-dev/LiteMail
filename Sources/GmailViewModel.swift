@@ -2,21 +2,40 @@ import Foundation
 import AuthenticationServices
 import SwiftUI
 
-struct MailMessage: Identifiable, Decodable {
+enum Mailbox: String, CaseIterable, Identifiable {
+    case inbox = "INBOX", starred = "STARRED", sent = "SENT"
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .inbox: return "Odebrane"
+        case .starred: return "Oznaczone"
+        case .sent: return "Wysłane"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .inbox: return "tray.fill"
+        case .starred: return "star.fill"
+        case .sent: return "paperplane.fill"
+        }
+    }
+}
+
+struct MailMessage: Identifiable {
     let id: String
     var sender: String
     var subject: String
     var snippet: String
-    var date: String
+    var date: Date?
 }
 
 @MainActor
 final class GmailViewModel: NSObject, ObservableObject {
-    @Published var messages: [MailMessage] = []
-    @Published var isLoading = false
+    @Published var messages: [Mailbox: [MailMessage]] = [:]
+    @Published var loading: Set<Mailbox> = []
     @Published var errorMessage: String?
     @Published var isConnected = false
-    @Published var accountEmail = ""
 
     private var accessToken: String?
     private var authSession: ASWebAuthenticationSession?
@@ -56,6 +75,7 @@ final class GmailViewModel: NSObject, ObservableObject {
         let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "com.googleusercontent.apps.\(scheme)") { [weak self] callback, error in
             guard let self else { return }
             if let error {
+                if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return }
                 Task { @MainActor in self.errorMessage = error.localizedDescription }
                 return
             }
@@ -87,45 +107,71 @@ final class GmailViewModel: NSObject, ObservableObject {
             let token = try JSONDecoder().decode(TokenResponse.self, from: data)
             accessToken = token.access_token
             isConnected = true
-            await loadInbox()
         } catch {
             errorMessage = "Logowanie nie powiodło się: \(error.localizedDescription)"
         }
     }
 
-    func loadInbox() async {
-        guard let accessToken else { return }
-        isLoading = true
-        defer { isLoading = false }
+    func signOut() {
+        accessToken = nil
+        messages = [:]
+        isConnected = false
+    }
+
+    func load(_ box: Mailbox) async {
+        guard let token = accessToken, !loading.contains(box) else { return }
+        loading.insert(box)
+        defer { loading.remove(box) }
         do {
-            var request = URLRequest(url: URL(string: "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25")!)
-            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let list = try JSONDecoder().decode(MessageList.self, from: data)
+            let list: MessageList = try await get("messages?maxResults=25&labelIds=\(box.rawValue)", token: token)
             var loaded: [MailMessage] = []
             for item in list.messages ?? [] {
-                var detail = URLRequest(url: URL(string: "https://gmail.googleapis.com/gmail/v1/users/me/messages/\(item.id)?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date")!)
-                detail.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-                let (body, _) = try await URLSession.shared.data(for: detail)
-                let message = try JSONDecoder().decode(MessageDetail.self, from: body)
+                let message: MessageDetail = try await get("messages/\(item.id)?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject", token: token)
                 let headers = message.payload?.headers ?? []
+                func header(_ name: String) -> String? {
+                    headers.first { $0.name.lowercased() == name }?.value
+                }
+                let person = header(box == .sent ? "to" : "from") ?? "Nieznany"
                 loaded.append(MailMessage(
                     id: item.id,
-                    sender: headers.first { $0.name.lowercased() == "from" }?.value ?? "Nieznany nadawca",
-                    subject: headers.first { $0.name.lowercased() == "subject" }?.value ?? "(brak tematu)",
-                    snippet: message.snippet ?? "",
-                    date: headers.first { $0.name.lowercased() == "date" }?.value ?? ""
+                    sender: Self.displayName(person),
+                    subject: header("subject") ?? "(brak tematu)",
+                    snippet: Self.decodeEntities(message.snippet ?? ""),
+                    date: message.internalDate.flatMap(Double.init).map { Date(timeIntervalSince1970: $0 / 1000) }
                 ))
             }
-            messages = loaded
+            // Użytkownik mógł się wylogować w trakcie pobierania.
+            guard accessToken == token else { return }
+            messages[box] = loaded
+        } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
         } catch {
             errorMessage = "Nie udało się pobrać poczty: \(error.localizedDescription)"
         }
     }
 
+    private func get<T: Decodable>(_ path: String, token: String) async throws -> T {
+        var request = URLRequest(url: URL(string: "https://gmail.googleapis.com/gmail/v1/users/me/\(path)")!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw MailError.loadFailed }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private static func displayName(_ value: String) -> String {
+        let name = value.components(separatedBy: "<").first?
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) ?? ""
+        return name.isEmpty ? value.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) : name
+    }
+
+    private static func decodeEntities(_ value: String) -> String {
+        [("&#39;", "'"), ("&quot;", "\""), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")]
+            .reduce(value) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
     func send(to: String, subject: String, body: String) async throws {
         guard let accessToken else { throw MailError.notConnected }
-        let raw = "To: \(to)\r\nSubject: \(subject)\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n\(body)"
+        let raw = "To: \(to)\r\nSubject: =?UTF-8?B?\(Data(subject.utf8).base64EncodedString())?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n\(body)"
         let encoded = Data(raw.utf8).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
@@ -165,10 +211,21 @@ private struct MessageList: Decodable { let messages: [MessageID]? }
 private struct MessageID: Decodable { let id: String }
 private struct MessageDetail: Decodable {
     let snippet: String?
+    let internalDate: String?
     let payload: Payload?
     struct Payload: Decodable {
         let headers: [Header]?
     }
     struct Header: Decodable { let name: String; let value: String }
 }
-private enum MailError: Error { case notConnected, sendFailed }
+private enum MailError: Error { case notConnected, sendFailed, loadFailed }
+
+extension MailError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .notConnected: return "Brak połączenia z kontem Google."
+        case .sendFailed: return "Gmail odrzucił wiadomość."
+        case .loadFailed: return "Gmail nie odpowiedział poprawnie. Zaloguj się ponownie."
+        }
+    }
+}

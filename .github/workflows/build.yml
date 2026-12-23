@@ -1,0 +1,18 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiteMail-unsigned
+          path: build/LiteMail-unsigned.ipa
+          if-no-files-found: error

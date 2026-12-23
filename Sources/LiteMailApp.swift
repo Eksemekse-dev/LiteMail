@@ -8,7 +8,6 @@ struct LiteMailApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(mail)
-                .preferredColorScheme(.light)
         }
     }
 }

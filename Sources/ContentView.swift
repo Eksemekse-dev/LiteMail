@@ -1,127 +1,199 @@
 import SwiftUI
 
+private let brandBlue = Color(red: 0.10, green: 0.40, blue: 0.92)
+
 struct ContentView: View {
     @EnvironmentObject private var mail: GmailViewModel
-    @State private var showingCompose = false
-    @State private var search = ""
-    @State private var selectedTab = "Odebrane"
 
-    private let blue = Color(red: 0.10, green: 0.33, blue: 0.78)
+    var body: some View {
+        TabView {
+            ForEach(Mailbox.allCases) { box in
+                MailboxView(box: box)
+                    .tabItem { Label(box.title, systemImage: box.icon) }
+            }
+        }
+        .tint(brandBlue)
+        .minimizingTabBar()
+        .alert("LiteMail", isPresented: Binding(get: { mail.errorMessage != nil }, set: { if !$0 { mail.errorMessage = nil } })) {
+            Button("OK") { mail.errorMessage = nil }
+        } message: { Text(mail.errorMessage ?? "") }
+    }
+}
+
+private struct MailboxView: View {
+    let box: Mailbox
+    @EnvironmentObject private var mail: GmailViewModel
+    @State private var search = ""
+    @State private var showingCompose = false
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                header
-                searchBar
-                if !mail.isConnected {
-                    Spacer()
-                    LiteMailMark(size: 78)
-                    Text("Twoja poczta, bez zbędnego ciężaru")
-                        .font(.title3.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 12)
-                    Text("Połącz konto Google, aby zobaczyć wiadomości i wysyłać e-maile.")
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 34)
-                        .padding(.top, 5)
-                    Button(action: mail.signIn) {
-                        HStack {
-                            Image(systemName: "g.circle.fill")
-                            Text("Zaloguj się przez Google")
-                        }
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 14)
-                        .background(blue, in: Capsule())
-                    }
-                    .padding(.top, 24)
-                    Spacer()
+            ZStack {
+                Backdrop()
+                if mail.isConnected {
+                    messageList
                 } else {
-                    HStack {
-                        Text(selectedTab).font(.headline)
-                        Spacer()
-                        Button { Task { await mail.loadInbox() } } label: {
-                            Image(systemName: "arrow.clockwise").foregroundStyle(.secondary)
-                        }
-                    }.padding(.horizontal, 20).padding(.vertical, 14)
-                    if mail.isLoading { ProgressView().padding(.top, 20) }
-                    List(filteredMessages) { message in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Text(message.sender).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                Spacer()
-                                Text(message.date).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Text(message.subject).font(.subheadline).lineLimit(1)
-                            Text(message.snippet).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        }.padding(.vertical, 5)
-                    }
-                    .listStyle(.plain)
+                    WelcomeView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) { bottomBar }
-            .alert("LiteMail", isPresented: Binding(get: { mail.errorMessage != nil }, set: { if !$0 { mail.errorMessage = nil } })) {
-                Button("OK") { mail.errorMessage = nil }
-            } message: { Text(mail.errorMessage ?? "") }
-            .sheet(isPresented: $showingCompose) { ComposeView() }
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "line.3.horizontal").font(.title3).foregroundStyle(.secondary)
-            LiteMailMark(size: 34)
-            Text("LiteMail").font(.system(size: 25, weight: .semibold, design: .rounded)).foregroundStyle(Color(red: 0.20, green: 0.24, blue: 0.31))
-            Spacer()
-            Button {} label: { Image(systemName: "questionmark.circle").font(.title3).foregroundStyle(.secondary) }
-            Circle().fill(Color(red: 0.20, green: 0.48, blue: 0.83)).frame(width: 32, height: 32)
-                .overlay(Text(mail.isConnected ? "G" : "L").foregroundStyle(.white).fontWeight(.semibold))
-        }.padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 14)
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Szukaj w poczcie", text: $search)
-                .font(.subheadline)
-            Image(systemName: "slider.horizontal.3").foregroundStyle(.secondary)
-        }
-        .padding(15)
-        .background(Color(red: 0.94, green: 0.95, blue: 0.97), in: RoundedRectangle(cornerRadius: 28))
-        .padding(.horizontal, 14)
-        .padding(.bottom, 10)
-    }
-
-    private var bottomBar: some View {
-        HStack {
-            tab("Odebrane", icon: "tray.fill")
-            Spacer()
-            tab("Oznaczone", icon: "star")
-            Spacer()
-            tab("Wysłane", icon: "paperplane")
-        }
-        .padding(.horizontal, 35).padding(.vertical, 12)
-        .background(.white.shadow(.drop(color: .black.opacity(0.08), radius: 5, y: -2)))
-    }
-
-    private func tab(_ name: String, icon: String) -> some View {
-        Button { selectedTab = name } label: {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 18))
-                Text(name).font(.caption2)
+            .navigationTitle(mail.isConnected ? box.title : "LiteMail")
+            .toolbar {
+                if mail.isConnected {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Menu {
+                            Button { Task { await mail.load(box) } } label: {
+                                Label("Odśwież", systemImage: "arrow.clockwise")
+                            }
+                            Button(role: .destructive) { mail.signOut() } label: {
+                                Label("Wyloguj", systemImage: "rectangle.portrait.and.arrow.right")
+                            }
+                        } label: {
+                            Image(systemName: "person.crop.circle")
+                        }
+                        .accessibilityLabel("Konto")
+                    }
+                }
             }
-            .foregroundStyle(selectedTab == name ? blue : .secondary)
         }
+        .sheet(isPresented: $showingCompose) { ComposeView() }
+    }
+
+    private var messageList: some View {
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(filteredMessages) { MessageRow(message: $0) }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 90)
+        }
+        .refreshable { await mail.load(box) }
+        .searchable(text: $search, prompt: "Szukaj w poczcie")
+        .overlay {
+            if filteredMessages.isEmpty {
+                if mail.loading.contains(box) {
+                    ProgressView()
+                } else {
+                    Text(search.isEmpty ? "Brak wiadomości" : "Brak wyników")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Button { showingCompose = true } label: {
+                Image(systemName: "square.and.pencil")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 60, height: 60)
+                    .glass(in: Circle(), tint: brandBlue, interactive: true)
+            }
+            .accessibilityLabel("Nowa wiadomość")
+            .padding(20)
+        }
+        .task { await mail.load(box) }
     }
 
     private var filteredMessages: [MailMessage] {
-        guard !search.isEmpty else { return mail.messages }
-        return mail.messages.filter { "\($0.sender) \($0.subject) \($0.snippet)".localizedCaseInsensitiveContains(search) }
+        let all = mail.messages[box] ?? []
+        guard !search.isEmpty else { return all }
+        return all.filter { "\($0.sender) \($0.subject) \($0.snippet)".localizedCaseInsensitiveContains(search) }
+    }
+}
+
+private struct MessageRow: View {
+    let message: MailMessage
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(String(message.sender.prefix(1)).uppercased())
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(brandBlue.gradient, in: Circle())
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(message.sender).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Spacer()
+                    if let date = message.date {
+                        Text(date, format: Calendar.current.isDateInToday(date)
+                             ? .dateTime.hour().minute()
+                             : .dateTime.day().month(.abbreviated))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text(message.subject).font(.subheadline).lineLimit(1)
+                Text(message.snippet).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+private struct WelcomeView: View {
+    @EnvironmentObject private var mail: GmailViewModel
+
+    var body: some View {
+        VStack(spacing: 16) {
+            LiteMailMark(size: 104)
+                .shadow(color: brandBlue.opacity(0.35), radius: 22, y: 12)
+            Text("Twoja poczta, bez zbędnego ciężaru")
+                .font(.title2.weight(.bold))
+                .multilineTextAlignment(.center)
+            Text("Połącz konto Google, aby zobaczyć wiadomości i wysyłać e-maile.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button(action: mail.signIn) {
+                Label("Zaloguj się przez Google", systemImage: "g.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .glass(in: Capsule(), tint: brandBlue, interactive: true)
+            }
+            .padding(.top, 8)
+        }
+        .padding(28)
+        .glass(in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .padding(20)
+    }
+}
+
+/// Kolorowe tło, dzięki któremu szkło ma co załamywać.
+private struct Backdrop: View {
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemBackground)
+            Circle().fill(brandBlue.opacity(0.35)).frame(width: 340).blur(radius: 90).offset(x: -130, y: -260)
+            Circle().fill(Color.purple.opacity(0.22)).frame(width: 300).blur(radius: 90).offset(x: 150, y: 40)
+            Circle().fill(Color.cyan.opacity(0.25)).frame(width: 280).blur(radius: 90).offset(x: -90, y: 320)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Liquid Glass na iOS 26, materiał na starszych systemach.
+private extension View {
+    @ViewBuilder
+    func glass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+        } else if let tint {
+            background(tint, in: shape)
+        } else {
+            background(.ultraThinMaterial, in: shape)
+        }
+    }
+
+    @ViewBuilder
+    func minimizingTabBar() -> some View {
+        if #available(iOS 26.0, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
     }
 }
 
@@ -152,6 +224,7 @@ private struct ComposeView: View {
                             do {
                                 try await mail.send(to: to, subject: subject, body: bodyText)
                                 dismiss()
+                                await mail.load(.sent)
                             } catch let sendError {
                                 self.error = sendError.localizedDescription
                             }
