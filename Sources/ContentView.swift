@@ -134,30 +134,66 @@ private struct MessageRow: View {
 
 private struct WelcomeView: View {
     @EnvironmentObject private var mail: GmailViewModel
+    @State private var email = ""
+    @State private var password = ""
+    @State private var imapHost = "imap.gmail.com"
+    @State private var smtpHost = "smtp.gmail.com"
 
     var body: some View {
-        VStack(spacing: 16) {
-            LiteMailMark(size: 104)
-                .shadow(color: brandBlue.opacity(0.35), radius: 22, y: 12)
-            Text("Twoja poczta, bez zbędnego ciężaru")
-                .font(.title2.weight(.bold))
-                .multilineTextAlignment(.center)
-            Text("Połącz konto Google, aby zobaczyć wiadomości i wysyłać e-maile.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(action: mail.signIn) {
-                Label("Zaloguj się przez Google", systemImage: "g.circle.fill")
+        ScrollView {
+            VStack(spacing: 18) {
+                LiteMailMark(size: 92)
+                    .shadow(color: brandBlue.opacity(0.35), radius: 22, y: 12)
+                Text("Połącz swoją skrzynkę")
+                    .font(.title2.weight(.bold))
+                Text("LiteMail używa IMAP do odbierania i SMTP do wysyłania wiadomości. Wpisz hasło aplikacji wygenerowane u dostawcy poczty.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("Adres e-mail", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textContentType(.emailAddress)
+                    SecureField("Hasło aplikacji", text: $password)
+                        .textContentType(.password)
+                    Divider()
+                    Text("Serwery pocztowe").font(.headline)
+                    TextField("Serwer IMAP", text: $imapHost)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Serwer SMTP", text: $smtpHost)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text("Połączenia TLS: IMAP 993, SMTP 465. Domyślne adresy są ustawione dla Gmaila.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(16)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+
+                Button {
+                    Task {
+                        await mail.connect(email: email, password: password, imapHost: imapHost, smtpHost: smtpHost)
+                    }
+                } label: {
+                    HStack {
+                        if mail.isConnecting { ProgressView().tint(.white) }
+                        Text(mail.isConnecting ? "Łączenie…" : "Połącz konto")
+                    }
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .glass(in: Capsule(), tint: brandBlue, interactive: true)
+                    .background(brandBlue, in: Capsule())
+                }
+                .disabled(mail.isConnecting || email.isEmpty || password.isEmpty || imapHost.isEmpty || smtpHost.isEmpty)
             }
-            .padding(.top, 8)
+            .padding(22)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
         }
-        .padding(28)
-        .glass(in: RoundedRectangle(cornerRadius: 36, style: .continuous))
-        .padding(20)
     }
 }
 
