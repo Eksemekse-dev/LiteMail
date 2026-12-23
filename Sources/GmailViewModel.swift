@@ -64,9 +64,11 @@ final class GmailViewModel: ObservableObject {
 
     func connect(email: String, password: String, imapHost: String, smtpHost: String) async {
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        // App passwords may be copied with visual grouping spaces.
+        let cleanPassword = password.filter { !$0.isWhitespace }
         let cleanIMAP = imapHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanSMTP = smtpHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard cleanEmail.contains("@"), !password.isEmpty, !cleanIMAP.isEmpty, !cleanSMTP.isEmpty else {
+        guard cleanEmail.contains("@"), !cleanPassword.isEmpty, !cleanIMAP.isEmpty, !cleanSMTP.isEmpty else {
             errorMessage = "Uzupełnij poprawny adres e-mail, hasło aplikacji i oba adresy serwerów."
             return
         }
@@ -74,10 +76,10 @@ final class GmailViewModel: ObservableObject {
         isConnecting = true
         defer { isConnecting = false }
 
-        let session = makeIMAPSession(email: cleanEmail, password: password, host: cleanIMAP)
+        let session = makeIMAPSession(email: cleanEmail, password: cleanPassword, host: cleanIMAP)
         do {
             try await checkAccount(session)
-            try keychain.save(password)
+            try keychain.save(cleanPassword)
             self.email = cleanEmail
             self.imapHost = cleanIMAP
             self.smtpHost = cleanSMTP
@@ -178,7 +180,8 @@ final class GmailViewModel: ObservableObject {
     }
 
     private func fetchMessages(_ session: MCOIMAPSession, folder: String) async throws -> [MailMessage] {
-        let uids = MCOIndexSet(range: MCORangeMake(1, UInt64.max))
+        // Keep the requested UID range bounded to avoid integer overflow inside MailCore2.
+        let uids = MCOIndexSet(range: MCORangeMake(1, 100))
         guard let operation = session.fetchMessagesOperation(withFolder: folder, requestKind: .headers, uids: uids) else {
             throw MailError.loadFailed
         }
