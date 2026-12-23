@@ -18,6 +18,9 @@ targets:
   LiteMail:
     type: application
     platform: iOS
+    dependencies:
+      - package: MailCore2
+        product: MailCore2
     sources:
       - path: Sources
         includes:
