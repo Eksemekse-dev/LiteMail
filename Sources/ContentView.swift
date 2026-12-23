@@ -15,9 +15,7 @@ struct ContentView: View {
                 searchBar
                 if !mail.isConnected {
                     Spacer()
-                    Image(systemName: "envelope.badge")
-                        .font(.system(size: 54, weight: .light))
-                        .foregroundStyle(blue)
+                    LiteMailMark(size: 78)
                     Text("Twoja poczta, bez zbędnego ciężaru")
                         .font(.title3.weight(.semibold))
                         .multilineTextAlignment(.center)
@@ -63,7 +61,8 @@ struct ContentView: View {
                     .listStyle(.plain)
                 }
             }
-            .background(Color.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) { bottomBar }
             .alert("LiteMail", isPresented: Binding(get: { mail.errorMessage != nil }, set: { if !$0 { mail.errorMessage = nil } })) {
@@ -76,7 +75,8 @@ struct ContentView: View {
     private var header: some View {
         HStack(spacing: 14) {
             Image(systemName: "line.3.horizontal").font(.title3).foregroundStyle(.secondary)
-            Text("LiteMail").font(.system(size: 25, weight: .regular, design: .rounded)).foregroundStyle(Color(red: 0.28, green: 0.31, blue: 0.35))
+            LiteMailMark(size: 34)
+            Text("LiteMail").font(.system(size: 25, weight: .semibold, design: .rounded)).foregroundStyle(Color(red: 0.20, green: 0.24, blue: 0.31))
             Spacer()
             Button {} label: { Image(systemName: "questionmark.circle").font(.title3).foregroundStyle(.secondary) }
             Circle().fill(Color(red: 0.20, green: 0.48, blue: 0.83)).frame(width: 32, height: 32)
@@ -165,5 +165,37 @@ private struct ComposeView: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "") }
         }
+    }
+}
+
+
+private struct LiteMailMark: View {
+    var size: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.20, green: 0.48, blue: 0.92),
+                            Color(red: 0.12, green: 0.30, blue: 0.70)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Image(systemName: "envelope.fill")
+                .font(.system(size: size * 0.48, weight: .semibold))
+                .foregroundStyle(.white)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: size * 0.22, weight: .bold))
+                        .foregroundStyle(Color(red: 0.98, green: 0.83, blue: 0.42))
+                        .offset(x: size * 0.13, y: -size * 0.12)
+                }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel("LiteMail")
     }
 }
