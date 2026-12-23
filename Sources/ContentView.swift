@@ -152,7 +152,9 @@ private struct ComposeView: View {
                             do {
                                 try await mail.send(to: to, subject: subject, body: bodyText)
                                 dismiss()
-                            } catch { error = error.localizedDescription }
+                            } catch let sendError {
+                                self.error = sendError.localizedDescription
+                            }
                             sending = false
                         }
                     } label: { if sending { ProgressView() } else { Image(systemName: "paperplane.fill") } }
