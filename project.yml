@@ -3,6 +3,10 @@ options:
   bundleIdPrefix: dev.eksemekse
   deploymentTarget:
     iOS: "16.0"
+packages:
+  MailCore2:
+    url: https://github.com/jsflax/mailcore2
+    branch: master
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -19,8 +23,6 @@ targets:
         includes:
           - "*.swift"
       - path: Resources
-    resources:
-      - path: Sources/GoogleClientID.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.eksemekse.litemail
