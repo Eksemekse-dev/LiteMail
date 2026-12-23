@@ -1,14 +1,37 @@
 # LiteMail
 
-Lekki klient Gmail na iOS napisany w SwiftUI. Interfejs w stylu Liquid Glass (iOS 26, na starszych systemach zwykłe materiały), bez zewnętrznych bibliotek.
+Lekki klient pocztowy na iOS napisany w SwiftUI. Obsługuje standardowe protokoły IMAP i SMTP przez MailCore2. Logowanie odbywa się adresem e-mail i hasłem aplikacji dostawcy poczty — bez OAuth i bez Gmail API.
+
+## Funkcje
+
+- Odbieranie wiadomości przez IMAP (TLS, port 993).
+- Wysyłanie wiadomości przez SMTP (TLS, port 465).
+- Logowanie adresem e-mail i hasłem aplikacji.
+- Bezpieczne przechowywanie hasła w iOS Keychain.
+- Konfigurowalne nazwy hostów IMAP i SMTP.
+- Lista odebranych, oznaczonych i wysłanych wiadomości.
+- Wyszukiwanie w pobranej liście.
+- Interfejs SwiftUI.
+
+## Konfiguracja konta
+
+Na ekranie startowym wpisz:
+1. Pełny adres e-mail.
+2. Hasło aplikacji wygenerowane w ustawieniach bezpieczeństwa dostawcy poczty.
+3. Host IMAP (domyślnie `imap.gmail.com`).
+4. Host SMTP (domyślnie `smtp.gmail.com`).
+
+Aplikacja używa IMAP TLS na porcie 993 i SMTP TLS na porcie 465. Dla Gmaila domyślne hosty i nazwy folderów są skonfigurowane automatycznie. Inni dostawcy mogą wymagać własnych hostów oraz nazw folderów (np. Sent/Starred). Hasło jest zapisywane wyłącznie w Keychain i usuwane po wylogowaniu.
+
+**Ważne:** nie wpisuj zwykłego hasła do konta, jeśli dostawca wymaga hasła aplikacji. Nie udostępniaj nikomu hasła aplikacji ani nie umieszczaj go w repozytorium.
 
 ## Budowanie przez GitHub Actions
 
-Każdy push buduje niepodpisane IPA. Pobierzesz je z zakładki Actions jako artefakt `LiteMail-unsigned`.
+Każdy push uruchamia workflow budujący niepodpisane IPA. Artefakt znajdziesz w zakładce Actions jako `LiteMail-unsigned`.
 
 ## Budowanie unsigned IPA na Macu
 
-Wymagania: macOS, Xcode 26 lub nowszy, Homebrew.
+Wymagania: macOS, Xcode 15 lub nowszy, XcodeGen i dostęp do internetu przy pierwszym pobieraniu zależności Swift Package Manager.
 
 ```bash
 git clone https://github.com/Eksemekse-dev/LiteMail.git
@@ -18,22 +41,8 @@ chmod +x build.sh
 ./build.sh
 ```
 
-Wynik: `build/LiteMail-unsigned.ipa`. To plik niepodpisany — iOS nie instaluje go standardowo. Do instalacji wymagany jest prawidłowy podpis i provisioning profile.
+Wynik: `build/LiteMail-unsigned.ipa`. To plik niepodpisany — do instalacji na iPhonie wymagany jest prawidłowy podpis i provisioning profile.
 
-## Konfiguracja Google OAuth
+## Zależności
 
-1. W Google Cloud Console utwórz projekt i włącz Gmail API.
-2. Skonfiguruj ekran zgody OAuth i dodaj konto testowe.
-3. Utwórz OAuth Client ID typu iOS dla Bundle ID `dev.eksemekse.litemail`.
-4. Otwórz `Sources/GoogleClientID.plist` i zastąp `YOUR_IOS_CLIENT_ID.apps.googleusercontent.com` swoim Client ID.
-5. Zbuduj ponownie. Client ID jest identyfikatorem publicznym; nie umieszczaj w repozytorium tokenów ani sekretów.
-
-## Funkcje MVP
-
-- Logowanie Google OAuth 2.0 z PKCE.
-- Pobieranie ostatnich 25 wiadomości z Gmaila.
-- Wyszukiwanie w pobranej liście.
-- Wysyłanie wiadomości tekstowych.
-- Interfejs SwiftUI.
-
-To pierwsza wersja. Foldery, pełna treść wiadomości, załączniki, trwałe bezpieczne przechowywanie sesji i synchronizacja w tle są do dodania w kolejnych etapach.
+- [MailCore2](https://github.com/jsflax/mailcore2) — IMAP, SMTP i składanie wiadomości.
